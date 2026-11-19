@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/Dmitro44/IiSM/internal/bivariate"
 	"github.com/Dmitro44/IiSM/internal/events"
 	"github.com/Dmitro44/IiSM/internal/randomvars"
 	"github.com/Dmitro44/IiSM/internal/wheel"
@@ -41,6 +42,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(events.NewEventService()),
 			application.NewService(randomvars.NewRandomVariableService()),
+			application.NewService(bivariate.NewBivariateService()),
 			application.NewService(wheel.NewWheelService()),
 		},
 		Assets: application.AssetOptions{
