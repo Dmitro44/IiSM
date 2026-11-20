@@ -62,6 +62,22 @@ defineProps<{ name: SectionIconName }>();
   </svg>
 
   <svg
+    v-else-if="name === 'petri'"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    aria-hidden="true"
+  >
+    <circle cx="6" cy="12" r="3.6" />
+    <circle cx="6" cy="12" r="1.1" fill="currentColor" stroke="none" />
+    <path d="M13 6.5v11" />
+    <path d="M8.4 12h3" />
+    <path d="M9.6 10.2 11.9 12 9.6 13.8" />
+  </svg>
+
+  <svg
     v-else
     viewBox="0 0 24 24"
     fill="none"

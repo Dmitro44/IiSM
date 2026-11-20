@@ -7,6 +7,7 @@ import (
 
 	"github.com/Dmitro44/IiSM/internal/bivariate"
 	"github.com/Dmitro44/IiSM/internal/events"
+	"github.com/Dmitro44/IiSM/internal/petri"
 	"github.com/Dmitro44/IiSM/internal/queueing"
 	"github.com/Dmitro44/IiSM/internal/randomvars"
 	"github.com/Dmitro44/IiSM/internal/wheel"
@@ -46,6 +47,7 @@ func main() {
 			application.NewService(bivariate.NewBivariateService()),
 			application.NewService(wheel.NewWheelService()),
 			application.NewService(queueing.NewQueueingService()),
+			application.NewService(petri.NewPetriService()),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

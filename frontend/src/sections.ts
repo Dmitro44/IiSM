@@ -8,6 +8,9 @@ import DiscreteVariable from "./components/DiscreteVariable.vue";
 import BivariateContinuous from "./components/BivariateContinuous.vue";
 import BivariateDiscrete from "./components/BivariateDiscrete.vue";
 import QueueingPriority from "./components/QueueingPriority.vue";
+import PetriModel from "./components/PetriModel.vue";
+import PetriMarkings from "./components/PetriMarkings.vue";
+import PetriTheory from "./components/PetriTheory.vue";
 import type { LabSection } from "./types/navigation";
 
 export const sections: LabSection[] = [
@@ -66,6 +69,26 @@ export const sections: LabSection[] = [
         id: "priority",
         label: "Приоритетные заявки",
         component: QueueingPriority,
+      },
+    ],
+  },
+  {
+    id: "petri",
+    label: "Сети Петри",
+    description:
+      "Сети Петри из задания: работа сети, граф маркировок, класс и свойства, сравнение теории с имитацией.",
+    icon: "petri",
+    tasks: [
+      { id: "model", label: "Модель", component: PetriModel },
+      {
+        id: "markings",
+        label: "Граф маркировок",
+        component: PetriMarkings,
+      },
+      {
+        id: "theory",
+        label: "Свойства и теория",
+        component: PetriTheory,
       },
     ],
   },
