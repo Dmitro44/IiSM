@@ -937,3 +937,60 @@ tbody tr:last-child td {
     min-width: 30px;
   }
 }
+
+/* ----- Queueing ------------------------------------------------------------ */
+
+.graph-scroll {
+  margin-top: 0.9rem;
+  overflow-x: auto;
+}
+
+.graph-scroll svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+}
+
+.graph-node {
+  fill: rgba(255, 255, 255, 0.04);
+  stroke: rgba(255, 255, 255, 0.25);
+  stroke-width: 1.5;
+}
+
+.graph-node-label {
+  fill: #e7e9d8;
+  font-size: 13px;
+}
+
+.graph-edge-label {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.graph-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.graph-legend-line {
+  display: inline-block;
+  width: 1.6rem;
+  border-top: 2px solid currentColor;
+}
+
+.graph-legend-line.dashed {
+  border-top-style: dashed;
+}

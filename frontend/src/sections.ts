@@ -7,6 +7,7 @@ import ContinuousVariable from "./components/ContinuousVariable.vue";
 import DiscreteVariable from "./components/DiscreteVariable.vue";
 import BivariateContinuous from "./components/BivariateContinuous.vue";
 import BivariateDiscrete from "./components/BivariateDiscrete.vue";
+import QueueingPriority from "./components/QueueingPriority.vue";
 import type { LabSection } from "./types/navigation";
 
 export const sections: LabSection[] = [
@@ -52,6 +53,20 @@ export const sections: LabSection[] = [
         component: BivariateContinuous,
       },
       { id: "discrete", label: "Дискретная 2D", component: BivariateDiscrete },
+    ],
+  },
+  {
+    id: "queueing",
+    label: "СМО",
+    description:
+      "Двухканальная система с отказами и приоритетом заявок I типа (вариант 21).",
+    icon: "queueing",
+    tasks: [
+      {
+        id: "priority",
+        label: "Приоритетные заявки",
+        component: QueueingPriority,
+      },
     ],
   },
 ];

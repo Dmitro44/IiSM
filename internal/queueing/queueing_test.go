@@ -1,0 +1,132 @@
+package queueing
+
+import (
+	"errors"
+	"math"
+	"math/rand/v2"
+	"testing"
+)
+
+func TestSimulationMatchesAnalytic(t *testing.T) {
+	req := QueueingRequest{Lambda1: 1, Lambda2: 2, Mu: 1, Duration: 20000}
+
+	pi, theory, err := stationary(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sim := simulate(req, rand.New(rand.NewPCG(1, 2)))
+	got := sim.metrics(req.Duration)
+
+	for i := range pi {
+		p := sim.stateTime[i] / req.Duration
+		if diff := math.Abs(p - pi[i]); diff > 0.02 {
+			t.Errorf("state (%d,%d): simulated %v, theoretical %v, diff %v",
+				states[i].First, states[i].Second, p, pi[i], diff)
+		}
+	}
+
+	if diff := math.Abs(got.RejectFirst - theory.RejectFirst); diff > 0.02 {
+		t.Errorf("rejectFirst: simulated %v, theoretical %v", got.RejectFirst, theory.RejectFirst)
+	}
+	if diff := math.Abs(got.RejectSecond - theory.RejectSecond); diff > 0.02 {
+		t.Errorf("rejectSecond: simulated %v, theoretical %v", got.RejectSecond, theory.RejectSecond)
+	}
+
+	rates := []struct {
+		name string
+		got  float64
+		want float64
+	}{
+		{"servedFirst", got.ServedFirst, theory.ServedFirst},
+		{"servedSecond", got.ServedSecond, theory.ServedSecond},
+		{"busyChannels", got.BusyChannels, theory.BusyChannels},
+	}
+	for _, r := range rates {
+		if diff := math.Abs(r.got - r.want); diff > 0.05 {
+			t.Errorf("%s: simulated %v, theoretical %v, diff %v", r.name, r.got, r.want, diff)
+		}
+	}
+}
+
+func TestAnalyticInvariants(t *testing.T) {
+	cases := []QueueingRequest{
+		{Lambda1: 1, Lambda2: 2, Mu: 1, Duration: 10},
+		{Lambda1: 1, Lambda2: 1, Mu: 1, Duration: 10},
+		{Lambda1: 0.5, Lambda2: 1, Mu: 1, Duration: 10},
+		{Lambda1: 2, Lambda2: 1, Mu: 1, Duration: 10},
+	}
+
+	for _, req := range cases {
+		pi, m, err := stationary(req)
+		if err != nil {
+			t.Fatalf("%+v: %v", req, err)
+		}
+
+		sum := 0.0
+		for i, p := range pi {
+			sum += p
+			if p <= 0 {
+				t.Errorf("%+v state (%d,%d): probability %v", req, states[i].First, states[i].Second, p)
+			}
+		}
+		if math.Abs(sum-1) > 1e-9 {
+			t.Errorf("%+v: sum of probabilities = %v", req, sum)
+		}
+
+		busy := 0.0
+		for i, p := range pi {
+			busy += float64(states[i].First+states[i].Second) * p
+		}
+		if diff := math.Abs(busy - (m.ServedFirst+m.ServedSecond)/req.Mu); diff > 1e-9 {
+			t.Errorf("%+v: K = %v, (A1+A2)/mu = %v", req, busy, (m.ServedFirst+m.ServedSecond)/req.Mu)
+		}
+		if m.BusyChannels != busy {
+			t.Errorf("%+v: BusyChannels = %v, want %v", req, m.BusyChannels, busy)
+		}
+		if diff := math.Abs(m.ServedFirst - req.Lambda1*(1-m.RejectFirst)); diff > 1e-9 {
+			t.Errorf("%+v: A1 = %v, lambda1*(1-Prej1) = %v", req, m.ServedFirst, req.Lambda1*(1-m.RejectFirst))
+		}
+		wantSecond := req.Lambda2*(1-m.RejectSecond) - req.Lambda1*(pi[state11]+pi[state02])
+		if diff := math.Abs(m.ServedSecond - wantSecond); diff > 1e-9 {
+			t.Errorf("%+v: A2 = %v, want %v", req, m.ServedSecond, wantSecond)
+		}
+		if m.ServedFirst > req.Lambda1 {
+			t.Errorf("%+v: A1 = %v > lambda1", req, m.ServedFirst)
+		}
+		if m.ServedSecond > req.Lambda2 {
+			t.Errorf("%+v: A2 = %v > lambda2", req, m.ServedSecond)
+		}
+		if busy >= channelCount {
+			t.Errorf("%+v: K = %v, want < 2", req, busy)
+		}
+	}
+}
+
+func TestValidation(t *testing.T) {
+	valid := QueueingRequest{Lambda1: 1, Lambda2: 2, Mu: 1, Duration: 10}
+
+	cases := []struct {
+		name string
+		req  QueueingRequest
+		want error
+	}{
+		{"zero lambda1", with(valid, func(r *QueueingRequest) { r.Lambda1 = 0 }), ErrLambda1},
+		{"nan lambda2", with(valid, func(r *QueueingRequest) { r.Lambda2 = math.NaN() }), ErrLambda2},
+		{"negative mu", with(valid, func(r *QueueingRequest) { r.Mu = -1 }), ErrMu},
+		{"zero duration", with(valid, func(r *QueueingRequest) { r.Duration = 0 }), ErrDuration},
+		{"negative duration", with(valid, func(r *QueueingRequest) { r.Duration = -5 }), ErrDuration},
+		{"too many events", with(valid, func(r *QueueingRequest) { r.Lambda1 = 1e6; r.Duration = 100 }), ErrEvents},
+	}
+
+	svc := NewQueueingService()
+	for _, c := range cases {
+		if _, err := svc.SimulateQueueing(c.req); !errors.Is(err, c.want) {
+			t.Errorf("%s: error = %v, want %v", c.name, err, c.want)
+		}
+	}
+}
+
+func with(req QueueingRequest, change func(*QueueingRequest)) QueueingRequest {
+	change(&req)
+	return req
+}
