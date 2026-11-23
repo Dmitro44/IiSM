@@ -126,6 +126,53 @@ func TestValidation(t *testing.T) {
 	}
 }
 
+func TestTraceAndSeed(t *testing.T) {
+	req := QueueingRequest{Lambda1: 1, Lambda2: 2, Mu: 1, Duration: 500, Seed: 42}
+	svc := NewQueueingService()
+
+	first, err := svc.SimulateQueueing(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.SimulateQueueing(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(first.Trace) == 0 {
+		t.Fatal("trace is empty")
+	}
+	if first.Trace[0].Time != 0 {
+		t.Errorf("trace starts at %v, want 0", first.Trace[0].Time)
+	}
+	if len(first.Trace) > traceLimit {
+		t.Errorf("trace has %d points, limit %d", len(first.Trace), traceLimit)
+	}
+	for i, point := range first.Trace {
+		if point.First+point.Second > channelCount {
+			t.Errorf("trace point %d has %d requests in %d channels", i, point.First+point.Second, channelCount)
+		}
+		if i > 0 && point.Time < first.Trace[i-1].Time {
+			t.Errorf("trace point %d goes back in time: %v after %v", i, point.Time, first.Trace[i-1].Time)
+		}
+	}
+
+	if first.Simulated != second.Simulated {
+		t.Errorf("same seed gave different metrics: %+v vs %+v", first.Simulated, second.Simulated)
+	}
+	if first.ArrivalsFirst != second.ArrivalsFirst || first.Preempted != second.Preempted {
+		t.Errorf("same seed gave different counts: %d/%d vs %d/%d", first.ArrivalsFirst, first.Preempted, second.ArrivalsFirst, second.Preempted)
+	}
+	if len(first.Trace) != len(second.Trace) {
+		t.Fatalf("same seed gave traces of %d and %d points", len(first.Trace), len(second.Trace))
+	}
+	for i := range first.Trace {
+		if first.Trace[i] != second.Trace[i] {
+			t.Fatalf("trace point %d differs: %+v vs %+v", i, first.Trace[i], second.Trace[i])
+		}
+	}
+}
+
 func with(req QueueingRequest, change func(*QueueingRequest)) QueueingRequest {
 	change(&req)
 	return req

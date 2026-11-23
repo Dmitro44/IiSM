@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import QueueingStateGraph from "./QueueingStateGraph.vue";
+import QueueingTraceChart from "./QueueingTraceChart.vue";
 import type {
   QueueingRequest,
   QueueingResult,
@@ -12,6 +13,7 @@ const lambda1 = ref(1);
 const lambda2 = ref(2);
 const mu = ref(1);
 const duration = ref(10000);
+const seed = ref(0);
 
 const result = ref<QueueingResult | null>(null);
 const loading = ref(false);
@@ -91,6 +93,7 @@ async function run() {
     lambda2: lambda2.value,
     mu: mu.value,
     duration: duration.value,
+    seed: seed.value,
   };
 
   loading.value = true;
@@ -143,6 +146,10 @@ async function run() {
           step="1000"
         />
       </label>
+      <label class="field">
+        <span>Сид (0 — случайно)</span>
+        <input v-model.number="seed" type="number" step="1" />
+      </label>
     </div>
 
     <div class="actions">
@@ -163,6 +170,15 @@ async function run() {
           :states="result.states ?? []"
           :transitions="result.transitions ?? []"
         />
+      </article>
+
+      <article class="result-card">
+        <h3>Ход моделирования</h3>
+        <p class="result-note">
+          Первые {{ result.trace?.length ?? 0 }} событий: по вертикали — сколько
+          заявок каждого типа в системе; тёмные промежутки — оба канала свободны.
+        </p>
+        <QueueingTraceChart :trace="result.trace ?? []" />
       </article>
 
       <article class="result-card">

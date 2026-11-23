@@ -7,6 +7,9 @@ import (
 
 const channelCount = 2
 
+// traceLimit — сколько первых событий уходит на график N(t).
+const traceLimit = 300
+
 const (
 	eventFirstArrival = iota
 	eventSecondArrival
@@ -29,12 +32,15 @@ type simulation struct {
 	rejectedFirst   int
 	rejectedSecond  int
 	preempted       int
+	trace           []TracePoint
 }
 
 // simulate прогоняет процесс до момента req.Duration модельного времени.
 // Здесь только события: поступления заявок обоих типов и окончания обслуживания.
 func simulate(req QueueingRequest, rng *rand.Rand) simulation {
 	var sim simulation
+	sim.trace = make([]TracePoint, 0, traceLimit)
+	sim.trace = append(sim.trace, TracePoint{Time: 0})
 	var channels [channelCount]channel
 
 	now := 0.0
@@ -86,6 +92,13 @@ func simulate(req QueueingRequest, rng *rand.Rand) simulation {
 		}
 
 		current = stateIndex(channels)
+		if len(sim.trace) < traceLimit {
+			sim.trace = append(sim.trace, TracePoint{
+				Time:   now,
+				First:  states[current].First,
+				Second: states[current].Second,
+			})
+		}
 	}
 
 	return sim

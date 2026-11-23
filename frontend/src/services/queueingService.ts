@@ -4,6 +4,7 @@ import type {
   QueueingRequest,
   QueueingResult,
   StateProbability,
+  TracePoint,
   Transition,
 } from "../../bindings/github.com/Dmitro44/IiSM/internal/queueing/models";
 
@@ -12,6 +13,7 @@ export type {
   QueueingRequest,
   QueueingResult,
   StateProbability,
+  TracePoint,
   Transition,
 };
 

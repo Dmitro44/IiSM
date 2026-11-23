@@ -17,6 +17,7 @@ type QueueingRequest struct {
 	Lambda2  float64 `json:"lambda2"`
 	Mu       float64 `json:"mu"`
 	Duration float64 `json:"duration"`
+	Seed     int64   `json:"seed"`
 }
 
 // State — состояние (r, j): r заявок первого типа, j второго.
@@ -31,6 +32,13 @@ type Transition struct {
 	To   int     `json:"to"`
 	Rate float64 `json:"rate"`
 	Kind string  `json:"kind"`
+}
+
+// TracePoint — состояние системы в момент модельного времени.
+type TracePoint struct {
+	Time   float64 `json:"time"`
+	First  int     `json:"first"`
+	Second int     `json:"second"`
 }
 
 // StateProbability — стационарная и выборочная вероятность состояния.
@@ -60,6 +68,7 @@ type QueueingResult struct {
 	ArrivalsSecond int                `json:"arrivalsSecond"`
 	Preempted      int                `json:"preempted"`
 	Duration       float64            `json:"duration"`
+	Trace          []TracePoint       `json:"trace"`
 }
 
 // QueueingService — сервис для фронтенда.
@@ -123,7 +132,7 @@ func (s *QueueingService) SimulateQueueing(req QueueingRequest) (QueueingResult,
 		return QueueingResult{}, err
 	}
 
-	sim := simulate(req, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	sim := simulate(req, newRandom(req.Seed))
 	result := QueueingResult{
 		States:         make([]StateProbability, stateCount),
 		Transitions:    transitions(req),
@@ -133,6 +142,7 @@ func (s *QueueingService) SimulateQueueing(req QueueingRequest) (QueueingResult,
 		ArrivalsSecond: sim.arrivalsSecond,
 		Preempted:      sim.preempted,
 		Duration:       req.Duration,
+		Trace:          sim.trace,
 	}
 	for i := range result.States {
 		result.States[i] = StateProbability{
@@ -147,6 +157,14 @@ func (s *QueueingService) SimulateQueueing(req QueueingRequest) (QueueingResult,
 		return QueueingResult{}, err
 	}
 	return result, nil
+}
+
+// newRandom даёт воспроизводимый генератор при ненулевом seed и случайный при нуле.
+func newRandom(seed int64) *rand.Rand {
+	if seed == 0 {
+		return rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
+	return rand.New(rand.NewPCG(uint64(seed), uint64(seed)^0x9e3779b97f4a7c15))
 }
 
 func validate(req QueueingRequest) error {
