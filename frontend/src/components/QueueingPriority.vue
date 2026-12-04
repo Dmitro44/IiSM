@@ -29,7 +29,16 @@ const stateRows = computed(() =>
   })),
 );
 
-const metricRows = computed(() => {
+type MetricRow = {
+  key: string;
+  label: string;
+  sub?: string;
+  tail?: string;
+  theoretical: string;
+  simulated: string;
+};
+
+const metricRows = computed<MetricRow[]>(() => {
   const value = result.value;
   if (!value) {
     return [];
@@ -39,13 +48,17 @@ const metricRows = computed(() => {
   return [
     {
       key: "rejectFirst",
-      label: "Pотк(I)",
+      label: "P",
+      sub: "отк",
+      tail: "(I)",
       theoretical: formatNumber(theoretical.rejectFirst, 4),
       simulated: formatNumber(simulated.rejectFirst, 4),
     },
     {
       key: "rejectSecond",
-      label: "Pотк(II)",
+      label: "P",
+      sub: "отк",
+      tail: "(II)",
       theoretical: formatNumber(theoretical.rejectSecond, 4),
       simulated: formatNumber(simulated.rejectSecond, 4),
     },
@@ -218,7 +231,7 @@ async function run() {
             </thead>
             <tbody>
               <tr v-for="row in metricRows" :key="row.key">
-                <td>{{ row.label }}</td>
+                <td>{{ row.label }}<sub v-if="row.sub">{{ row.sub }}</sub>{{ row.tail }}</td>
                 <td>{{ row.theoretical }}</td>
                 <td>{{ row.simulated }}</td>
               </tr>
