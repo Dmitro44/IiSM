@@ -7,8 +7,8 @@ import (
 
 const channelCount = 2
 
-// traceLimit — сколько первых событий уходит на график N(t).
-const traceLimit = 300
+// traceLimit — сколько первых изменений состояния уходит на график N(t).
+const traceLimit = 200
 
 const (
 	eventFirstArrival = iota
@@ -91,13 +91,17 @@ func simulate(req QueueingRequest, rng *rand.Rand) simulation {
 			channels[ch] = channel{}
 		}
 
-		current = stateIndex(channels)
-		if len(sim.trace) < traceLimit {
-			sim.trace = append(sim.trace, TracePoint{
-				Time:   now,
-				First:  states[current].First,
-				Second: states[current].Second,
-			})
+		next := stateIndex(channels)
+		if next != current {
+			current = next
+			if len(sim.trace) < traceLimit {
+				sim.trace = append(sim.trace, TracePoint{
+					Time:   now,
+					First:  states[current].First,
+					Second: states[current].Second,
+					Slots:  channelSlots(channels),
+				})
+			}
 		}
 	}
 
@@ -149,6 +153,22 @@ func channelServing(channels [channelCount]channel, first bool) int {
 		}
 	}
 	return -1
+}
+
+// channelSlots — чем занят каждый канал: 0 свободен, 1 заявка I, 2 заявка II.
+func channelSlots(channels [channelCount]channel) [channelCount]int {
+	var slots [channelCount]int
+	for i, c := range channels {
+		if !c.busy {
+			continue
+		}
+		if c.first {
+			slots[i] = 1
+		} else {
+			slots[i] = 2
+		}
+	}
+	return slots
 }
 
 // stateIndex возвращает номер состояния по числу занятых каналов каждого типа.

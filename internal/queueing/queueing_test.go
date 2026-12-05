@@ -155,6 +155,24 @@ func TestTraceAndSeed(t *testing.T) {
 		if i > 0 && point.Time < first.Trace[i-1].Time {
 			t.Errorf("trace point %d goes back in time: %v after %v", i, point.Time, first.Trace[i-1].Time)
 		}
+		if i > 0 && point.First == first.Trace[i-1].First && point.Second == first.Trace[i-1].Second {
+			t.Errorf("trace point %d repeats state (%d,%d)", i, point.First, point.Second)
+		}
+		firstSlots, secondSlots := 0, 0
+		for _, slot := range point.Slots {
+			switch slot {
+			case 0:
+			case 1:
+				firstSlots++
+			case 2:
+				secondSlots++
+			default:
+				t.Errorf("trace point %d: unknown slot %d", i, slot)
+			}
+		}
+		if firstSlots != point.First || secondSlots != point.Second {
+			t.Errorf("trace point %d: slots %v disagree with (%d,%d)", i, point.Slots, point.First, point.Second)
+		}
 	}
 
 	if first.Simulated != second.Simulated {

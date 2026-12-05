@@ -39,6 +39,8 @@ type TracePoint struct {
 	Time   float64 `json:"time"`
 	First  int     `json:"first"`
 	Second int     `json:"second"`
+	// Slots — чем занят каждый канал: 0 свободен, 1 заявка I, 2 заявка II.
+	Slots [channelCount]int `json:"slots"`
 }
 
 // StateProbability — стационарная и выборочная вероятность состояния.
