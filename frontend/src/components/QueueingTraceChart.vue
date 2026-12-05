@@ -6,52 +6,61 @@ import { formatNumber } from "../utils/format";
 const props = defineProps<{ trace: TracePoint[] }>();
 
 const WIDTH = 640;
-const HEIGHT = 210;
-const PAD = { left: 32, right: 12, top: 10, bottom: 24 };
+const LANE_HEIGHT = 64;
+const LANE_GAP = 12;
+const PAD = { left: 62, right: 12, top: 16, bottom: 32 };
+const HEIGHT = PAD.top + 2 * LANE_HEIGHT + LANE_GAP + PAD.bottom;
 const plotWidth = WIDTH - PAD.left - PAD.right;
-const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+
+const lanes = [0, 1];
 
 const lastTime = computed(() => props.trace.at(-1)?.time ?? 0);
-const maxLevel = computed(() =>
-  Math.max(2, ...props.trace.map((point) => point.first + point.second)),
-);
-const levels = computed(() =>
-  Array.from({ length: maxLevel.value + 1 }, (_, level) => level),
-);
 
 function x(time: number): number {
   return PAD.left + (lastTime.value > 0 ? (time / lastTime.value) * plotWidth : 0);
 }
 
-function y(level: number): number {
-  return PAD.top + plotHeight - (level / maxLevel.value) * plotHeight;
+function laneTop(lane: number): number {
+  return PAD.top + lane * (LANE_HEIGHT + LANE_GAP);
 }
 
-// Между соседними событиями состояние не меняется, поэтому шаг рисуется
-// горизонтально, а смена значения — вертикально.
-function stepArea(
-  top: (point: TracePoint) => number,
-  bottom: (point: TracePoint) => number,
-): string {
-  const points = props.trace;
-  if (points.length < 2) return "";
-
-  const d = [`M${x(points[0].time)},${y(top(points[0]))}`];
-  for (let i = 0; i < points.length - 1; i++) {
-    const nextX = x(points[i + 1].time);
-    d.push(`L${nextX},${y(top(points[i]))}`, `L${nextX},${y(top(points[i + 1]))}`);
-  }
-  for (let i = points.length - 2; i >= 0; i--) {
-    const nextX = x(points[i + 1].time);
-    const prevX = x(points[i].time);
-    d.push(`L${nextX},${y(bottom(points[i]))}`, `L${prevX},${y(bottom(points[i]))}`);
-  }
-  d.push("Z");
-  return d.join(" ");
+function laneLabel(slot: number): string {
+  if (slot === 1) return "заявка I";
+  if (slot === 2) return "заявка II";
+  return "свободен";
 }
 
-const firstArea = computed(() => stepArea((p) => p.first, () => 0));
-const secondArea = computed(() => stepArea((p) => p.first + p.second, (p) => p.first));
+function slotClass(slot: number): string {
+  if (slot === 1) return "lane-first";
+  if (slot === 2) return "lane-second";
+  return "lane-free";
+}
+
+type Segment = {
+  key: string;
+  x: number;
+  width: number;
+  slots: number[];
+  time: number;
+  nextTime: number;
+};
+
+// Между соседними событиями состояние не меняется, поэтому отрезок — это
+// прямоугольник во всю ширину интервала на каждой из двух дорожек.
+const segments = computed<Segment[]>(() =>
+  props.trace.slice(0, -1).map((point, index) => {
+    const next = props.trace[index + 1];
+    const left = x(point.time);
+    return {
+      key: `${index}:${point.time}`,
+      x: left,
+      width: Math.max(x(next.time) - left, 0),
+      slots: [point.slots?.[0] ?? 0, point.slots?.[1] ?? 0],
+      time: point.time,
+      nextTime: next.time,
+    };
+  }),
+);
 
 const hovered = ref<number | null>(null);
 
@@ -76,29 +85,14 @@ function onMove(event: MouseEvent) {
   hovered.value = segmentIndexAt(((event.clientX - rect.left) / rect.width) * WIDTH);
 }
 
-const highlight = computed(() => {
-  if (hovered.value === null) return null;
-  const point = props.trace[hovered.value];
-  const next = props.trace[hovered.value + 1];
-  if (!point || !next) return null;
-
-  const left = x(point.time);
-  return {
-    x: left,
-    width: x(next.time) - left,
-    firstY: y(point.first),
-    firstHeight: y(0) - y(point.first),
-    secondY: y(point.first + point.second),
-    secondHeight: y(point.first) - y(point.first + point.second),
-  };
-});
+const highlight = computed(() =>
+  hovered.value === null ? null : (segments.value[hovered.value] ?? null),
+);
 
 const info = computed(() => {
-  if (hovered.value === null) return "";
-  const point = props.trace[hovered.value];
-  const next = props.trace[hovered.value + 1];
-  if (!point || !next) return "";
-  return `t = ${intervalLabel(point.time, next.time)} · заявки I: ${point.first} · заявки II: ${point.second}`;
+  if (!highlight.value) return "";
+  const segment = highlight.value;
+  return `t = ${intervalLabel(segment.time, segment.nextTime)} · канал 1: ${laneLabel(segment.slots[0])} · канал 2: ${laneLabel(segment.slots[1])}`;
 });
 
 // Соседние события бывают почти одновременными, поэтому знаков после запятой
@@ -115,47 +109,50 @@ function intervalLabel(start: number, end: number): string {
 
 <template>
   <div class="trace-legend">
-    <span><i class="legend-swatch first"></i> заявки I</span>
-    <span><i class="legend-swatch second"></i> заявки II</span>
+    <span><i class="legend-swatch first"></i> заявка I</span>
+    <span><i class="legend-swatch second"></i> заявка II</span>
+    <span><i class="legend-swatch free"></i> канал свободен</span>
   </div>
 
   <p class="trace-info">
-    {{ info || "Наведите на график, чтобы увидеть момент времени и состав системы." }}
+    {{
+      info || "Наведите на график, чтобы увидеть время и занятость каналов."
+    }}
   </p>
 
   <div class="trace-scroll">
     <svg
-      viewBox="0 0 640 210"
+      :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
       role="img"
-      aria-label="Число заявок в системе во времени"
+      aria-label="Расписание занятости двух каналов во времени"
       @mousemove="onMove"
       @mouseleave="hovered = null"
     >
       <g>
-        <line
-          v-for="level in levels"
-          :key="level"
-          class="trace-tick"
-          :x1="PAD.left"
-          :x2="WIDTH - PAD.right"
-          :y1="y(level)"
-          :y2="y(level)"
-        />
         <text
-          v-for="level in levels"
-          :key="`label-${level}`"
-          class="trace-axis"
-          :x="PAD.left - 6"
-          :y="y(level) + 3"
+          v-for="lane in lanes"
+          :key="`label-${lane}`"
+          class="lane-label"
+          :x="PAD.left - 8"
+          :y="laneTop(lane) + LANE_HEIGHT / 2 + 4"
           text-anchor="end"
         >
-          {{ level }}
+          Канал {{ lane + 1 }}
         </text>
       </g>
 
-      <g class="trace-areas" :class="{ dimmed: highlight !== null }">
-        <path :d="secondArea" class="trace-second" />
-        <path :d="firstArea" class="trace-first" />
+      <g class="trace-areas" :class="{ dimmed: hovered !== null }">
+        <g v-for="lane in lanes" :key="`lane-${lane}`">
+          <rect
+            v-for="segment in segments"
+            :key="`${lane}:${segment.key}`"
+            :x="segment.x"
+            :y="laneTop(lane)"
+            :width="segment.width"
+            :height="LANE_HEIGHT"
+            :class="slotClass(segment.slots[lane])"
+          />
+        </g>
       </g>
 
       <g v-if="highlight">
@@ -163,37 +160,32 @@ function intervalLabel(start: number, end: number): string {
           :x="highlight.x"
           :y="PAD.top"
           :width="highlight.width"
-          :height="plotHeight"
+          :height="2 * LANE_HEIGHT + LANE_GAP"
           class="trace-highlight-bg"
+        />
+        <rect
+          v-for="lane in lanes"
+          :key="`highlight-${lane}`"
+          :x="highlight.x"
+          :y="laneTop(lane)"
+          :width="highlight.width"
+          :height="LANE_HEIGHT"
+          :class="slotClass(highlight.slots[lane])"
         />
         <line
           :x1="highlight.x"
           :x2="highlight.x"
           :y1="PAD.top"
-          :y2="PAD.top + plotHeight"
+          :y2="PAD.top + 2 * LANE_HEIGHT + LANE_GAP"
           class="trace-cursor"
-        />
-        <rect
-          :x="highlight.x"
-          :y="highlight.secondY"
-          :width="highlight.width"
-          :height="highlight.secondHeight"
-          class="trace-second"
-        />
-        <rect
-          :x="highlight.x"
-          :y="highlight.firstY"
-          :width="highlight.width"
-          :height="highlight.firstHeight"
-          class="trace-first"
         />
       </g>
 
-      <text class="trace-axis" :x="PAD.left" :y="HEIGHT - 6">0</text>
+      <text class="trace-axis" :x="PAD.left" :y="HEIGHT - 8">0</text>
       <text
         class="trace-axis"
         :x="WIDTH - PAD.right"
-        :y="HEIGHT - 6"
+        :y="HEIGHT - 8"
         text-anchor="end"
       >
         {{ formatNumber(lastTime, 1) }} мин

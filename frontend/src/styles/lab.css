@@ -899,6 +899,29 @@ tbody tr:last-child td {
   color: #ffb3bf;
 }
 
+.test-hypotheses {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.6rem;
+  line-height: 1.5;
+}
+
+.test-hypothesis {
+  margin: 0;
+  color: var(--muted);
+}
+
+.test-hypothesis-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.test-conclusion {
+  margin: 0.65rem 0 0;
+  color: var(--text);
+  line-height: 1.55;
+}
+
 .test-stats {
   margin-top: 0.85rem;
   margin-bottom: 0;
@@ -1018,6 +1041,10 @@ tbody tr:last-child td {
   background: #8ab4f8;
 }
 
+.legend-swatch.free {
+  background: rgba(255, 255, 255, 0.18);
+}
+
 .trace-scroll {
   margin-top: 0.4rem;
   overflow-x: auto;
@@ -1032,19 +1059,28 @@ tbody tr:last-child td {
 
 .trace-axis {
   fill: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .trace-tick {
   stroke: rgba(255, 255, 255, 0.08);
 }
 
-.trace-first {
+.lane-label {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.lane-first {
   fill: #b5bd68;
 }
 
-.trace-second {
+.lane-second {
   fill: #8ab4f8;
+}
+
+.lane-free {
+  fill: rgba(255, 255, 255, 0.04);
 }
 
 .trace-areas {
