@@ -190,7 +190,7 @@ async function run() {
         <p class="result-note">
           Первые {{ result.trace?.length ?? 0 }} изменений состояния: две дорожки —
           каналы; зелёный блок — заявка I, синий — заявка II, тёмный — свободен;
-          короткое состояние выглядит тонкой линией.
+          выделите область, чтобы приблизить.
         </p>
         <QueueingTraceChart :trace="result.trace ?? []" />
       </article>

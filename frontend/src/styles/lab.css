@@ -1045,6 +1045,18 @@ tbody tr:last-child td {
   background: rgba(255, 255, 255, 0.18);
 }
 
+.trace-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.45rem;
+}
+
+.trace-toolbar .trace-info {
+  margin: 0;
+}
+
 .trace-scroll {
   margin-top: 0.4rem;
   overflow-x: auto;
@@ -1101,6 +1113,16 @@ tbody tr:last-child td {
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+.trace-scroll svg {
+  user-select: none;
+}
+
+.trace-selection {
+  fill: rgba(255, 255, 255, 0.22);
+}
+
+
 
 .trace-cursor {
   stroke: rgba(255, 255, 255, 0.45);
