@@ -232,9 +232,9 @@ async function run() {
           <h3>Дискретная величина</h3>
           <span class="status-chip">N = {{ formatCount(result.sampleSize) }}</span>
         </div>
-        <p class="sample-preview">
+        <!-- <p class="sample-preview">
           <strong>Первые значения:</strong> {{ preview }}…
-        </p>
+        </p> -->
       </article>
 
       <HistogramChart

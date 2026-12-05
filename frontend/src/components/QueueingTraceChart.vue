@@ -191,10 +191,7 @@ function intervalLabel(start: number, end: number): string {
 
   <div class="trace-toolbar">
     <p class="trace-info">
-      {{
-        info ||
-        "Наведите для состава каналов; выделите область мышью, чтобы приблизить."
-      }}
+      {{info}}
     </p>
     <button v-if="zoom" class="btn-small" type="button" @click="zoom = null">
       Сбросить зум

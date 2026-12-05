@@ -191,9 +191,9 @@ async function run() {
         <p class="result-note">
           Обратное преобразование: <code>{{ result.formula }}</code>
         </p>
-        <p class="sample-preview">
+        <!-- <p class="sample-preview">
           <strong>Первые значения:</strong> {{ preview }}…
-        </p>
+        </p> -->
       </article>
 
       <HistogramChart
