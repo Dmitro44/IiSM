@@ -97,7 +97,7 @@ function testHypotheses(test: Test): TestHypotheses {
     return {
       h0: "X распределена по теоретическому закону",
       h1: "X распределена иначе",
-      accepted: "нет оснований считать, что распределение X отличается от теоретического",
+      accepted: "расхождение с теоретическим распределением статистически незначимо",
       rejected: "распределение X отличается от теоретического",
     };
   }
@@ -105,7 +105,7 @@ function testHypotheses(test: Test): TestHypotheses {
     return {
       h0: "Y распределена по теоретическому закону",
       h1: "Y распределена иначе",
-      accepted: "нет оснований считать, что распределение Y отличается от теоретического",
+      accepted: "расхождение с теоретическим распределением статистически незначимо",
       rejected: "распределение Y отличается от теоретического",
     };
   }
@@ -113,7 +113,7 @@ function testHypotheses(test: Test): TestHypotheses {
     return {
       h0: `M(X) = ${meanX}`,
       h1: `M(X) ≠ ${meanX}`,
-      accepted: `нет оснований считать, что M(X) отличается от ${meanX}`,
+      accepted: `расхождение с ${meanX} статистически незначимо`,
       rejected: `M(X) отличается от ${meanX}`,
     };
   }
@@ -121,7 +121,7 @@ function testHypotheses(test: Test): TestHypotheses {
     return {
       h0: `M(Y) = ${meanY}`,
       h1: `M(Y) ≠ ${meanY}`,
-      accepted: `нет оснований считать, что M(Y) отличается от ${meanY}`,
+      accepted: `расхождение с ${meanY} статистически незначимо`,
       rejected: `M(Y) отличается от ${meanY}`,
     };
   }
@@ -129,7 +129,7 @@ function testHypotheses(test: Test): TestHypotheses {
     return {
       h0: `D(X) = ${varianceX}`,
       h1: `D(X) ≠ ${varianceX}`,
-      accepted: `нет оснований считать, что D(X) отличается от ${varianceX}`,
+      accepted: `расхождение с ${varianceX} статистически незначимо`,
       rejected: `D(X) отличается от ${varianceX}`,
     };
   }
@@ -137,7 +137,7 @@ function testHypotheses(test: Test): TestHypotheses {
     return {
       h0: `D(Y) = ${varianceY}`,
       h1: `D(Y) ≠ ${varianceY}`,
-      accepted: `нет оснований считать, что D(Y) отличается от ${varianceY}`,
+      accepted: `расхождение с ${varianceY} статистически незначимо`,
       rejected: `D(Y) отличается от ${varianceY}`,
     };
   }
@@ -145,7 +145,7 @@ function testHypotheses(test: Test): TestHypotheses {
     return {
       h0: `ρ(X,Y) = ${correlation}`,
       h1: `ρ(X,Y) ≠ ${correlation}`,
-      accepted: `нет оснований считать, что ρ(X,Y) отличается от ${correlation}`,
+      accepted: `расхождение с ${correlation} статистически незначимо`,
       rejected: `ρ(X,Y) отличается от ${correlation}`,
     };
   }
