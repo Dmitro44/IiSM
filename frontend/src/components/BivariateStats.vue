@@ -291,11 +291,6 @@ const displayTests = computed<DisplayTest[]>(() =>
         <p v-if="item.test.note" class="result-note">{{ item.test.note }}</p>
       </div>
 
-      <p class="result-note">
-        Среднее проверяется t-критерием Стьюдента, дисперсия — критерием
-        <var>χ²</var>, корреляция — преобразованием Фишера. Критерий согласия —
-        <var>χ²</var> Пирсона; для независимости строится таблица сопряжённости.
-      </p>
     </article>
   </div>
 </template>

@@ -297,10 +297,10 @@ func checkRates(n *petriNet, rates []float64) error {
 // summaryOf — одна строка с главным итогом разбора.
 func summaryOf(g *markingGraph, th Theory) string {
 	if th.Absorbing {
-		return fmt.Sprintf("%d достижимых маркировок, %d дуг; цепь поглощающая, до тупика в среднем %.2f срабатывания.",
+		return fmt.Sprintf("%d достижимых маркировок, %d дуг. Цепь поглощающая, до тупика в среднем %.2f срабатывания.",
 			len(g.tokens), len(g.firings), th.ExpectedSteps)
 	}
-	return fmt.Sprintf("%d достижимых маркировок, %d дуг; цепь эргодическая, вероятности маркировок найдены по уравнениям Колмогорова.",
+	return fmt.Sprintf("%d достижимых маркировок, %d дуг. Цепь эргодическая, вероятности маркировок найдены по уравнениям Колмогорова.",
 		len(g.tokens), len(g.firings))
 }
 

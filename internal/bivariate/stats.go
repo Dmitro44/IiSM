@@ -78,7 +78,7 @@ func correlationInterval(r float64, n int, alpha float64) Interval {
 }
 
 // goodnessTest — критерий Пирсона с последовательным объединением редких
-// интервалов; параметры распределения заданы, поэтому df = групп - 1.
+// интервалов. Параметры распределения заданы, поэтому df = групп - 1.
 func goodnessTest(name string, observed []int, expected []float64, alpha float64) Test {
 	test := Test{Name: name, Alpha: alpha}
 
@@ -118,7 +118,7 @@ func goodnessTest(name string, observed []int, expected []float64, alpha float64
 	test.PValue = distuv.ChiSquared{K: float64(test.DegreesOfFreedom)}.Survival(test.Statistic)
 	test.Valid = true
 	test.Accepted = test.PValue >= alpha
-	test.Note = "группы с E < 5 объединяются при необходимости; df = групп - 1"
+	test.Note = "группы с E < 5 объединяются при необходимости. df = групп - 1"
 	return test
 }
 
@@ -160,7 +160,7 @@ func contingencyTest(name string, observed [][]int, alpha float64) Test {
 	test.PValue = distuv.ChiSquared{K: float64(test.DegreesOfFreedom)}.Survival(test.Statistic)
 	test.Valid = minExpected >= 5
 	if test.Valid {
-		test.Note = "таблица сопряжённости; E_ij = n_i*n_j / N"
+		test.Note = "таблица сопряжённости: E_ij = n_i*n_j / N"
 	} else {
 		test.Note = "ожидаемая частота в некоторых ячейках меньше 5"
 	}
@@ -196,7 +196,7 @@ func varianceTest(name string, variance float64, n int, sigma0Squared, alpha flo
 	test.PValue = min(1, 2*min(cdf, 1-cdf))
 	test.Valid = true
 	test.Accepted = test.PValue >= alpha
-	test.Note = "χ²-критерий точен для нормального закона; при большом N — асимптотическое приближение"
+	test.Note = "χ²-критерий точен для нормального закона, при большом N — асимптотическое приближение"
 	return test
 }
 
@@ -214,6 +214,6 @@ func correlationTest(name string, r float64, n int, rho0, alpha float64) Test {
 	test.PValue = min(1, 2*min(cdf, 1-cdf))
 	test.Valid = true
 	test.Accepted = test.PValue >= alpha
-	test.Note = "z-критерий Фишера (нормальное приближение); df не используется"
+	test.Note = "z-критерий Фишера (нормальное приближение), df не используется"
 	return test
 }
