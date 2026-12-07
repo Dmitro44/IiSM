@@ -281,19 +281,6 @@ func (s *PetriService) Simulate(req SimulateRequest) (SimulationResult, error) {
 	return result, nil
 }
 
-// checkRates проверяет, что интенсивности заданы для всех переходов.
-func checkRates(n *petriNet, rates []float64) error {
-	if len(rates) != len(n.Transitions) {
-		return fmt.Errorf("%w: получено %d, переходов %d", ErrRates, len(rates), len(n.Transitions))
-	}
-	for i, r := range rates {
-		if !isFinite(r) || r <= 0 {
-			return fmt.Errorf("%w: переход %s получил %v", ErrRate, n.Transitions[i].ID, r)
-		}
-	}
-	return nil
-}
-
 // summaryOf — одна строка с главным итогом разбора.
 func summaryOf(g *markingGraph, th Theory) string {
 	if th.Absorbing {
@@ -302,19 +289,6 @@ func summaryOf(g *markingGraph, th Theory) string {
 	}
 	return fmt.Sprintf("%d достижимых маркировок, %d дуг. Цепь эргодическая, вероятности маркировок найдены по уравнениям Колмогорова.",
 		len(g.tokens), len(g.firings))
-}
-
-func numericCheck(values ...float64) error {
-	for _, v := range values {
-		if !isFinite(v) {
-			return fmt.Errorf("%w: %v", ErrNumeric, v)
-		}
-	}
-	return nil
-}
-
-func isFinite(v float64) bool {
-	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
 // maxRuns — предел повторов имитации.
