@@ -226,7 +226,8 @@ async function run() {
       <JointHistogram3D
         class="spaced-chart"
         :cells="result.joint ?? []"
-        :grid-size="result.jointGridSize"
+        :rows="result.jointGridSize"
+        :cols="result.jointGridSize"
         title="Совместная гистограмма и теоретическая плотность (3D)"
       />
 

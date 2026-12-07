@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import BivariateStats from "./BivariateStats.vue";
 import HistogramChart from "./HistogramChart.vue";
+import JointHistogram3D from "./JointHistogram3D.vue";
 import type { ConditionalRow } from "../../bindings/github.com/Dmitro44/IiSM/internal/bivariate/models";
 import type {
   DiscreteRequest,
@@ -9,6 +10,7 @@ import type {
 } from "../services/bivariateService";
 import { simulateDiscrete } from "../services/bivariateService";
 import type { HistogramBar } from "../types/randomVariables";
+import type { JointCellPoint } from "../types/bivariateUi";
 import { formatCount, formatNumber } from "../utils/format";
 
 const MIN_CATEGORIES = 2;
@@ -182,6 +184,20 @@ const histogramYBars = computed<HistogramBar[]>(() =>
     expected: category.expectedCount,
   })),
 );
+
+const jointCells = computed<JointCellPoint[]>(() =>
+  observed.value.flatMap((row, i) =>
+    (row ?? []).map((count, j) => ({
+      centerX: valuesX.value[i] ?? 0,
+      centerY: valuesY.value[j] ?? 0,
+      count,
+      expectedCount: result.value?.expected?.[i]?.[j] ?? 0,
+    })),
+  ),
+);
+
+const jointRows = computed(() => valuesX.value.length);
+const jointCols = computed(() => valuesY.value.length);
 
 const conclusion = computed(() => {
   const tests = result.value?.tests ?? [];
@@ -486,6 +502,15 @@ async function run() {
         />
       </div>
 
+      <JointHistogram3D
+        class="spaced-chart"
+        :cells="jointCells"
+        :rows="jointRows"
+        :cols="jointCols"
+        title="Совместное распределение: наблюдения и ожидаемые частоты"
+        mesh-label="ожидаемые частоты"
+      />
+
       <div class="conditional-grid">
         <article class="result-card">
           <h3>X при условии Y = y<sub>j</sub></h3>
@@ -607,6 +632,10 @@ async function run() {
 
 .conditional-grid {
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+}
+
+.spaced-chart {
+  margin-top: var(--s-3);
 }
 
 .chart-pair > *,

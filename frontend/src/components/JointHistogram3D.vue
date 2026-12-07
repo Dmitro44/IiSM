@@ -6,11 +6,14 @@ import { formatNumber } from "../utils/format";
 const props = withDefaults(
   defineProps<{
     cells: JointCellPoint[];
-    gridSize: number;
+    rows: number;
+    cols: number;
     title?: string;
+    meshLabel?: string;
   }>(),
   {
     title: "Совместное распределение",
+    meshLabel: "теоретическая плотность",
   },
 );
 
@@ -26,6 +29,12 @@ const DEFAULT_YAW = Math.PI / 4;
 const DEFAULT_PITCH = Math.PI / 6;
 const MIN_PITCH = 0.2;
 const MAX_PITCH = Math.PI / 2 - 0.08;
+
+// Мелкая сетка иначе упирается столбиками в края кадра, поэтому отступ растёт,
+// когда строк и столбцов немного.
+const fitMargin = computed(() =>
+  Math.min(FIT_MARGIN, 0.76 + 0.048 * Math.min(rowsSafe.value, colsSafe.value)),
+);
 
 const yaw = ref(DEFAULT_YAW);
 const pitch = ref(DEFAULT_PITCH);
@@ -101,24 +110,26 @@ const emptyScene: Scene = {
   floor: "",
 };
 
-const gridSizeSafe = computed(() =>
-  Number.isFinite(props.gridSize) ? Math.max(0, Math.floor(props.gridSize)) : 0,
-);
+const gridDim = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+const rowsSafe = computed(() => gridDim(props.rows));
+const colsSafe = computed(() => gridDim(props.cols));
 
-const cellCount = computed(() => gridSizeSafe.value * gridSizeSafe.value);
+const cellCount = computed(() => rowsSafe.value * colsSafe.value);
 
 const cellsMismatch = computed(
-  () => gridSizeSafe.value > 0 && props.cells.length !== cellCount.value,
+  () => cellCount.value > 0 && props.cells.length !== cellCount.value,
 );
 
 const cellData = computed<CellValue[]>(() => {
-  const n = gridSizeSafe.value;
+  const rows = rowsSafe.value;
+  const cols = colsSafe.value;
   const result: CellValue[] = [];
-  if (n <= 0) return result;
+  if (rows <= 0 || cols <= 0) return result;
 
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const index = i * n + j;
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      const index = i * cols + j;
       const cell: JointCellPoint | undefined = props.cells[index];
       if (!cell) continue;
       result.push({
@@ -143,13 +154,24 @@ const maxExpected = computed(() =>
   cellData.value.reduce((max, cell) => Math.max(max, cell.expected), 0),
 );
 
+// Высота столбцов привязана к размеру сетки: у маленькой матрицы столбики
+// не должны вырастать выше своего основания.
+const maxBarHeight = computed(() =>
+  Math.min(
+    MAX_BAR_HEIGHT,
+    (MAX_BAR_HEIGHT * (rowsSafe.value + colsSafe.value)) / 10,
+  ),
+);
+
 const heightScale = computed(() => {
-  if (maxObserved.value > 0) return MAX_BAR_HEIGHT / maxObserved.value;
-  if (maxExpected.value > 0) return MAX_BAR_HEIGHT / maxExpected.value;
+  if (maxObserved.value > 0) return maxBarHeight.value / maxObserved.value;
+  if (maxExpected.value > 0) return maxBarHeight.value / maxExpected.value;
   return 0;
 });
 
-const hasScene = computed(() => gridSizeSafe.value > 0 && props.cells.length > 0);
+const hasScene = computed(
+  () => rowsSafe.value > 0 && colsSafe.value > 0 && props.cells.length > 0,
+);
 
 function clamp(value: number, lo: number, hi: number): number {
   return Math.min(Math.max(value, lo), hi);
@@ -158,9 +180,8 @@ function clamp(value: number, lo: number, hi: number): number {
 // Ортографическая проекция: поворот вокруг вертикали (yaw), затем наклон
 // камеры (pitch). Масштаб сюда не входит — он фиксирован ниже.
 function projectWith(point: Vec3, yawValue: number, pitchValue: number): ScreenPoint {
-  const center = gridSizeSafe.value / 2;
-  const px = point.x - center;
-  const py = point.y - center;
+  const px = point.x - rowsSafe.value / 2;
+  const py = point.y - colsSafe.value / 2;
   const cosYaw = Math.cos(yawValue);
   const sinYaw = Math.sin(yawValue);
   return {
@@ -176,10 +197,9 @@ function project(point: Vec3): ScreenPoint {
 }
 
 function depthOf(point: Vec3): number {
-  const center = gridSizeSafe.value / 2;
   return (
-    (point.x - center) * Math.sin(yaw.value) +
-    (point.y - center) * Math.cos(yaw.value)
+    (point.x - rowsSafe.value / 2) * Math.sin(yaw.value) +
+    (point.y - colsSafe.value / 2) * Math.cos(yaw.value)
   );
 }
 
@@ -274,10 +294,10 @@ const modelBars = computed<BarModel[]>(() => {
         { x: x1, y: y1, z: h },
         { x: x0, y: y1, z: h },
       ],
-      title: `центр (${formatNumber(cell.centerX, 3)}; ${formatNumber(
+      title: `центр x = ${formatNumber(cell.centerX, 3)}, y = ${formatNumber(
         cell.centerY,
         3,
-      )}): наблюдений ${formatNumber(cell.count, 0)}, ожидается ${formatNumber(
+      )}: наблюдений ${formatNumber(cell.count, 0)}, ожидается ${formatNumber(
         cell.expected,
         2,
       )}`,
@@ -286,16 +306,17 @@ const modelBars = computed<BarModel[]>(() => {
 });
 
 const scene = computed<Scene>(() => {
-  const n = gridSizeSafe.value;
+  const rows = rowsSafe.value;
+  const cols = colsSafe.value;
   const bars = modelBars.value;
-  if (n <= 0 || bars.length === 0) return emptyScene;
+  if (rows <= 0 || cols <= 0 || bars.length === 0) return emptyScene;
 
   const scale = heightScale.value;
   const floor: Vec3[] = [
     { x: 0, y: 0, z: 0 },
-    { x: n, y: 0, z: 0 },
-    { x: n, y: n, z: 0 },
-    { x: 0, y: n, z: 0 },
+    { x: rows, y: 0, z: 0 },
+    { x: rows, y: cols, z: 0 },
+    { x: 0, y: cols, z: 0 },
   ];
 
   const meshPoints: Array<{ i: number; j: number; point: Vec3 }> = [];
@@ -340,7 +361,7 @@ const scene = computed<Scene>(() => {
   const spanY = Math.max(maxY - minY, 0.0001);
   const fitScale =
     Math.min((VIEW_W - 2 * PADDING) / spanX, (VIEW_H - 2 * PADDING) / spanY) *
-    FIT_MARGIN;
+    fitMargin.value;
   const offsetX = (VIEW_W - spanX * fitScale) / 2 - minX * fitScale;
   const offsetY = (VIEW_H - spanY * fitScale) / 2 - minY * fitScale;
 
@@ -453,7 +474,7 @@ function onPointerUp(event: PointerEvent) {
       <h4>{{ title }}</h4>
       <div class="joint-legend">
         <span><i class="legend-bar"></i>наблюдения</span>
-        <span><i class="legend-mesh"></i>теоретическая плотность</span>
+        <span><i class="legend-mesh"></i>{{ meshLabel }}</span>
       </div>
     </figcaption>
 
@@ -507,9 +528,8 @@ function onPointerUp(event: PointerEvent) {
       </p>
       <p v-if="!hasScene" class="joint-note">Нет данных для построения совместной гистограммы.</p>
       <p v-else class="joint-note">
-        Сетка {{ gridSizeSafe }}×{{ gridSizeSafe }} — разбиение диска на равные ячейки; высота
-        столбца и узлы сетки нормированы по наблюдениям. Потяните мышью, чтобы
-        повернуть.
+        Сетка {{ rowsSafe }}×{{ colsSafe }}. Высота столбца и узлы сетки
+        нормированы по наблюдениям. Потяните мышью, чтобы повернуть.
       </p>
       <button class="btn-small" type="button" @click="resetView">Сбросить вид</button>
     </div>
