@@ -14,6 +14,9 @@ const (
 	MaxBins    = 50
 	MinAlpha   = 1e-6
 
+	MinCategories = 2
+	MaxCategories = 10
+
 	diskRadius    = 3.0
 	jointGridSize = 5
 	previewLimit  = 20
@@ -24,6 +27,11 @@ var (
 	ErrBins       = errors.New("число интервалов должно быть от 2 до 50")
 	ErrAlpha      = errors.New("уровень значимости alpha должен быть в интервале [1e-6, 0.5)")
 	ErrNumeric    = errors.New("результат содержит нечисловые значения")
+
+	ErrMatrixSize        = errors.New("размер матрицы вероятностей должен быть от 2 до 10 по каждой оси")
+	ErrMatrixShape       = errors.New("строки матрицы вероятностей должны иметь одинаковую длину")
+	ErrMatrixProbability = errors.New("вероятности матрицы должны быть конечными и неотрицательными")
+	ErrMatrixMarginal    = errors.New("сумма каждой строки и каждого столбца должна быть положительной")
 )
 
 // ContinuousRequest — параметры имитации непрерывной двумерной величины.
@@ -35,8 +43,9 @@ type ContinuousRequest struct {
 
 // DiscreteRequest — параметры имитации дискретной двумерной величины.
 type DiscreteRequest struct {
-	N     int     `json:"n"`
-	Alpha float64 `json:"alpha"`
+	N             int         `json:"n"`
+	Alpha         float64     `json:"alpha"`
+	Probabilities [][]float64 `json:"probabilities"`
 }
 
 type Point struct {

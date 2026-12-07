@@ -1,21 +1,76 @@
 package bivariate
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 )
 
-var (
-	discreteValuesX = []float64{1, 2, 3}
-	discreteValuesY = []float64{0, 1}
+// Матрица по умолчанию: строка — значение X, столбец — значение Y.
+var defaultDiscreteProbabilities = [][]float64{
+	{0.10, 0.20},
+	{0.20, 0.10},
+	{0.25, 0.15},
+}
 
-	// Матрица вероятностей: строка — значение X, столбец — значение Y.
-	discreteProbabilities = [][]float64{
-		{0.10, 0.20},
-		{0.20, 0.10},
-		{0.25, 0.15},
+func resolveDiscreteMatrix(probabilities [][]float64) ([][]float64, error) {
+	if len(probabilities) == 0 {
+		return copyMatrix(defaultDiscreteProbabilities), nil
 	}
-)
+	if err := validateDiscreteMatrix(probabilities); err != nil {
+		return nil, err
+	}
+	return copyMatrix(probabilities), nil
+}
+
+func validateDiscreteMatrix(probabilities [][]float64) error {
+	rows := len(probabilities)
+	if rows < MinCategories || rows > MaxCategories {
+		return fmt.Errorf("%w: получено %d строк", ErrMatrixSize, rows)
+	}
+	cols := len(probabilities[0])
+	if cols < MinCategories || cols > MaxCategories {
+		return fmt.Errorf("%w: получено %d столбцов", ErrMatrixSize, cols)
+	}
+	for i, row := range probabilities {
+		if len(row) != cols {
+			return fmt.Errorf("%w: строка %d содержит %d значений", ErrMatrixShape, i, len(row))
+		}
+	}
+
+	total := 0.0
+	for i, row := range probabilities {
+		for j, p := range row {
+			if !finite(p) || p < 0 {
+				return fmt.Errorf("%w: элемент [%d][%d] = %v", ErrMatrixProbability, i, j, p)
+			}
+			total += p
+		}
+	}
+	if math.Abs(total-1) > 1e-6 {
+		return fmt.Errorf("сумма вероятностей матрицы равна %v, ожидалось 1", total)
+	}
+
+	for i := range rows {
+		rowSum := 0.0
+		for _, p := range probabilities[i] {
+			rowSum += p
+		}
+		if rowSum <= 0 {
+			return fmt.Errorf("%w: строка %d", ErrMatrixMarginal, i)
+		}
+	}
+	for j := range cols {
+		colSum := 0.0
+		for i := range rows {
+			colSum += probabilities[i][j]
+		}
+		if colSum <= 0 {
+			return fmt.Errorf("%w: столбец %d", ErrMatrixMarginal, j)
+		}
+	}
+	return nil
+}
 
 func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, error) {
 	if err := validateSample(req.N); err != nil {
@@ -24,9 +79,22 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	if err := validateAlpha(req.Alpha); err != nil {
 		return DiscreteResult{}, err
 	}
+	probabilities, err := resolveDiscreteMatrix(req.Probabilities)
+	if err != nil {
+		return DiscreteResult{}, err
+	}
 
-	rows := len(discreteValuesX)
-	cols := len(discreteValuesY)
+	rows := len(probabilities)
+	cols := len(probabilities[0])
+	valuesX := make([]float64, rows)
+	for i := range rows {
+		valuesX[i] = float64(i + 1)
+	}
+	valuesY := make([]float64, cols)
+	for j := range cols {
+		valuesY[j] = float64(j)
+	}
+
 	counts := make([][]int, rows)
 	for i := range counts {
 		counts[i] = make([]int, cols)
@@ -37,7 +105,7 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	total := 0.0
 	for i := range rows {
 		for j := range cols {
-			total += discreteProbabilities[i][j]
+			total += probabilities[i][j]
 			cumulative = append(cumulative, total)
 		}
 	}
@@ -54,11 +122,11 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 		i := index / cols
 		j := index % cols
 		counts[i][j]++
-		xs[k] = discreteValuesX[i]
-		ys[k] = discreteValuesY[j]
+		xs[k] = valuesX[i]
+		ys[k] = valuesY[j]
 	}
 
-	theory, marginalsX, marginalsY := discreteTheory()
+	theory, marginalsX, marginalsY := discreteTheory(probabilities)
 	stats := summarize(xs, ys)
 	intervals := confidenceIntervals(stats, req.N, req.Alpha)
 
@@ -79,7 +147,7 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	expectedX := make([]float64, rows)
 	for i := range rows {
 		histogramX[i] = DiscreteCategory{
-			Value:         discreteValuesX[i],
+			Value:         valuesX[i],
 			Count:         marginalCountsX[i],
 			Frequency:     float64(marginalCountsX[i]) / float64(req.N),
 			Probability:   marginalsX[i],
@@ -91,7 +159,7 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	expectedY := make([]float64, cols)
 	for j := range cols {
 		histogramY[j] = DiscreteCategory{
-			Value:         discreteValuesY[j],
+			Value:         valuesY[j],
 			Count:         marginalCountsY[j],
 			Frequency:     float64(marginalCountsY[j]) / float64(req.N),
 			Probability:   marginalsY[j],
@@ -104,20 +172,20 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	for i := range rows {
 		expected[i] = make([]float64, cols)
 		for j := range cols {
-			expected[i][j] = discreteProbabilities[i][j] * float64(req.N)
+			expected[i][j] = probabilities[i][j] * float64(req.N)
 		}
 	}
 
 	conditionalXGivenY := make([]ConditionalRow, cols)
 	for j := range cols {
 		row := ConditionalRow{
-			Fixed:       discreteValuesY[j],
-			Values:      append([]float64(nil), discreteValuesX...),
+			Fixed:       valuesY[j],
+			Values:      append([]float64(nil), valuesX...),
 			Theoretical: make([]float64, rows),
 			Observed:    make([]float64, rows),
 		}
 		for i := range rows {
-			row.Theoretical[i] = discreteProbabilities[i][j] / marginalsY[j]
+			row.Theoretical[i] = probabilities[i][j] / marginalsY[j]
 			if marginalCountsY[j] > 0 {
 				row.Observed[i] = float64(counts[i][j]) / float64(marginalCountsY[j])
 			}
@@ -128,13 +196,13 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	conditionalYGivenX := make([]ConditionalRow, rows)
 	for i := range rows {
 		row := ConditionalRow{
-			Fixed:       discreteValuesX[i],
-			Values:      append([]float64(nil), discreteValuesY...),
+			Fixed:       valuesX[i],
+			Values:      append([]float64(nil), valuesY...),
 			Theoretical: make([]float64, cols),
 			Observed:    make([]float64, cols),
 		}
 		for j := range cols {
-			row.Theoretical[j] = discreteProbabilities[i][j] / marginalsX[i]
+			row.Theoretical[j] = probabilities[i][j] / marginalsX[i]
 			if marginalCountsX[i] > 0 {
 				row.Observed[j] = float64(counts[i][j]) / float64(marginalCountsX[i])
 			}
@@ -145,9 +213,9 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	result := DiscreteResult{
 		SampleSize:         req.N,
 		Alpha:              req.Alpha,
-		ValuesX:            append([]float64(nil), discreteValuesX...),
-		ValuesY:            append([]float64(nil), discreteValuesY...),
-		Probabilities:      copyMatrix(discreteProbabilities),
+		ValuesX:            append([]float64(nil), valuesX...),
+		ValuesY:            append([]float64(nil), valuesY...),
+		Probabilities:      probabilities,
 		MarginalsX:         marginalsX,
 		MarginalsY:         marginalsY,
 		Preview:            previewPoints(xs, ys),
@@ -178,31 +246,31 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	return result, nil
 }
 
-func discreteTheory() (TheoreticalStats, []float64, []float64) {
-	rows := len(discreteValuesX)
-	cols := len(discreteValuesY)
+func discreteTheory(probabilities [][]float64) (TheoreticalStats, []float64, []float64) {
+	rows := len(probabilities)
+	cols := len(probabilities[0])
 
 	marginalsX := make([]float64, rows)
 	marginalsY := make([]float64, cols)
 	for i := range rows {
 		for j := range cols {
-			marginalsX[i] += discreteProbabilities[i][j]
-			marginalsY[j] += discreteProbabilities[i][j]
+			marginalsX[i] += probabilities[i][j]
+			marginalsY[j] += probabilities[i][j]
 		}
 	}
 
 	var theory TheoreticalStats
 	for i := range rows {
-		theory.MeanX += discreteValuesX[i] * marginalsX[i]
+		theory.MeanX += float64(i+1) * marginalsX[i]
 	}
 	for j := range cols {
-		theory.MeanY += discreteValuesY[j] * marginalsY[j]
+		theory.MeanY += float64(j) * marginalsY[j]
 	}
 	for i := range rows {
 		for j := range cols {
-			dx := discreteValuesX[i] - theory.MeanX
-			dy := discreteValuesY[j] - theory.MeanY
-			p := discreteProbabilities[i][j]
+			dx := float64(i+1) - theory.MeanX
+			dy := float64(j) - theory.MeanY
+			p := probabilities[i][j]
 			theory.VarianceX += p * dx * dx
 			theory.VarianceY += p * dy * dy
 			theory.Covariance += p * dx * dy

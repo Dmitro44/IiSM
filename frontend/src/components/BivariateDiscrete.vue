@@ -11,8 +11,19 @@ import { simulateDiscrete } from "../services/bivariateService";
 import type { HistogramBar } from "../types/randomVariables";
 import { formatCount, formatNumber } from "../utils/format";
 
+const MIN_CATEGORIES = 2;
+const MAX_CATEGORIES = 10;
+const DEFAULT_PROBABILITIES = [
+  [0.1, 0.2],
+  [0.2, 0.1],
+  [0.25, 0.15],
+];
+
 const sampleSize = ref(10000);
 const alpha = ref(0.05);
+const matrixInput = ref<number[][]>(
+  DEFAULT_PROBABILITIES.map((row) => [...row]),
+);
 
 const result = ref<DiscreteResult | null>(null);
 const loading = ref(false);
@@ -27,7 +38,74 @@ function validate(): string {
   if (alpha.value < 0.000001 || alpha.value >= 0.5) {
     return "Уровень значимости α должен быть в интервале [0,000001; 0,5).";
   }
+  const rows = matrixInput.value;
+  const cols = rows[0]?.length ?? 0;
+  if (
+    rows.length < MIN_CATEGORIES ||
+    rows.length > MAX_CATEGORIES ||
+    cols < MIN_CATEGORIES ||
+    cols > MAX_CATEGORIES
+  ) {
+    return `Матрица вероятностей должна быть от ${MIN_CATEGORIES} до ${MAX_CATEGORIES} строк и столбцов.`;
+  }
+  for (let i = 0; i < rows.length; i++) {
+    for (let j = 0; j < cols; j++) {
+      const value = rows[i][j];
+      if (!Number.isFinite(value) || value < 0) {
+        return `Элемент [${i}][${j}] должен быть конечным и неотрицательным.`;
+      }
+    }
+  }
+  const total = inputTotal.value;
+  if (Math.abs(total - 1) > 1e-6) {
+    return `Сумма вероятностей матрицы равна ${total.toFixed(4)}, ожидалось 1.`;
+  }
+  for (let i = 0; i < rows.length; i++) {
+    if (rowSum(rows, i) <= 0) {
+      return `Сумма строки ${i + 1} должна быть положительной.`;
+    }
+  }
+  for (let j = 0; j < cols; j++) {
+    if (columnSum(rows, j) <= 0) {
+      return `Сумма столбца y = ${j} должна быть положительной.`;
+    }
+  }
   return "";
+}
+
+const inputRows = computed(() => matrixInput.value.length);
+const inputCols = computed(() => matrixInput.value[0]?.length ?? 0);
+
+const inputTotal = computed(() => {
+  let total = 0;
+  for (let i = 0; i < matrixInput.value.length; i++) {
+    total += rowSum(matrixInput.value, i);
+  }
+  return total;
+});
+
+const inputTotalValid = computed(() =>
+  Math.abs(inputTotal.value - 1) <= 1e-6,
+);
+
+function addRow() {
+  if (inputRows.value >= MAX_CATEGORIES) return;
+  matrixInput.value.push(new Array(inputCols.value).fill(0));
+}
+
+function removeRow() {
+  if (inputRows.value <= MIN_CATEGORIES) return;
+  matrixInput.value.pop();
+}
+
+function addColumn() {
+  if (inputCols.value >= MAX_CATEGORIES) return;
+  for (const row of matrixInput.value) row.push(0);
+}
+
+function removeColumn() {
+  if (inputCols.value <= MIN_CATEGORIES) return;
+  for (const row of matrixInput.value) row.pop();
 }
 
 function cellValue(
@@ -105,6 +183,28 @@ const histogramYBars = computed<HistogramBar[]>(() =>
   })),
 );
 
+const conclusion = computed(() => {
+  const tests = result.value?.tests ?? [];
+  const parts: string[] = [];
+  const independence = tests.find((test) => test.name === "Независимость X и Y");
+  if (independence?.valid) {
+    parts.push(
+      independence.accepted
+        ? "H₀ независимости не отвергается"
+        : "H₀ независимости отвергается",
+    );
+  }
+  const correlation = tests.find((test) => test.name === "Корреляция");
+  if (correlation?.valid) {
+    parts.push(
+      correlation.accepted
+        ? "H₀ о равенстве ρ теоретическому значению не отвергается"
+        : "H₀ о равенстве ρ теоретическому значению отвергается",
+    );
+  }
+  return parts.join("; ");
+});
+
 const conditionalXGivenY = computed<ConditionalRow[]>(
   () => result.value?.conditionalXGivenY ?? [],
 );
@@ -155,6 +255,7 @@ async function run() {
   const request: DiscreteRequest = {
     n: sampleSize.value,
     alpha: alpha.value,
+    probabilities: matrixInput.value.map((row) => [...row]),
   };
 
   loading.value = true;
@@ -176,8 +277,9 @@ async function run() {
     <header class="panel-header">
       <h2>Двумерная дискретная величина</h2>
       <p>
-        Матрица распределения задана в Go: X ∈ {1,2,3}, Y ∈ {0,1}. Центр ячейки
-        выбирается по накопленной вероятности, затем выдаются значения X и Y.
+        Матрица <var>p<sub>ij</sub></var> редактируется ниже: строки — значения
+        <var>X</var> = 1…m, столбцы — <var>Y</var> = 0…n−1. Ячейка выбирается по
+        накопленной вероятности, затем выдаются значения X и Y.
       </p>
     </header>
 
@@ -203,6 +305,82 @@ async function run() {
       </label>
     </div>
 
+    <article class="result-card">
+      <h3>Матрица вероятностей <var>p<sub>ij</sub></var></h3>
+      <div class="table-wrap">
+        <table class="probability-editor">
+          <thead>
+            <tr>
+              <th><var>X</var> \ <var>Y</var></th>
+              <th v-for="(_, j) in inputCols" :key="j">
+                <var>y</var> = {{ j }}
+              </th>
+              <th>Σ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, i) in matrixInput" :key="i">
+              <td><var>x</var> = {{ i + 1 }}</td>
+              <td v-for="(_, j) in inputCols" :key="j">
+                <input
+                  v-model.number="row[j]"
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                />
+              </td>
+              <td>{{ formatNumber(rowSum(matrixInput, i), 3) }}</td>
+            </tr>
+            <tr>
+              <td>Σ</td>
+              <td v-for="(_, j) in inputCols" :key="j">
+                {{ formatNumber(columnSum(matrixInput, j), 3) }}
+              </td>
+              <td>{{ formatNumber(inputTotal, 3) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category-actions">
+        <button
+          class="btn-small"
+          type="button"
+          :disabled="inputRows >= MAX_CATEGORIES"
+          @click="addRow"
+        >
+          + строка
+        </button>
+        <button
+          class="btn-small"
+          type="button"
+          :disabled="inputRows <= MIN_CATEGORIES"
+          @click="removeRow"
+        >
+          − строка
+        </button>
+        <button
+          class="btn-small"
+          type="button"
+          :disabled="inputCols >= MAX_CATEGORIES"
+          @click="addColumn"
+        >
+          + столбец
+        </button>
+        <button
+          class="btn-small"
+          type="button"
+          :disabled="inputCols <= MIN_CATEGORIES"
+          @click="removeColumn"
+        >
+          − столбец
+        </button>
+      </div>
+      <p class="probability-sum" :class="{ bad: !inputTotalValid }">
+        Σ = {{ inputTotal.toFixed(4) }}
+      </p>
+    </article>
+
     <div class="actions">
       <button class="btn" :disabled="loading" @click="run">
         {{ loading ? "Расчёт..." : "Смоделировать" }}
@@ -219,9 +397,9 @@ async function run() {
             N = {{ formatCount(result.sampleSize) }}
           </span>
         </div>
-        <p class="sample-preview">
+        <!-- <p class="sample-preview">
           <strong>Первые точки:</strong> {{ preview }}
-        </p>
+        </p> -->
       </article>
 
       <div class="matrix-grid">
@@ -408,13 +586,7 @@ async function run() {
         :tests="result.tests ?? []"
       />
 
-      <p class="result-note">
-        Компоненты зависимы: <var>P</var>(<var>X</var> = <var>x<sub>i</sub></var>,
-        <var>Y</var> = <var>y<sub>j</sub></var>) ≠
-        <var>P</var>(<var>X</var> = <var>x<sub>i</sub></var>)·<var>P</var>(<var>Y</var>
-        = <var>y<sub>j</sub></var>), поэтому критерий независимости гипотезу
-        отвергает. Теоретическая корреляция при этом не нулевая.
-      </p>
+      <p v-if="conclusion" class="result-note">{{ conclusion }}.</p>
     </template>
   </section>
 </template>
@@ -446,6 +618,43 @@ async function run() {
 
 .conditional-field {
   max-width: 16rem;
+}
+
+.probability-editor th,
+.probability-editor td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.probability-editor th:first-child,
+.probability-editor td:first-child {
+  text-align: left;
+}
+
+.probability-editor td {
+  padding: 0.35rem 0.3rem;
+}
+
+.result-card .category-actions {
+  margin-top: var(--s-2);
+}
+
+.probability-editor input {
+  width: 4.5rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.probability-sum {
+  margin-top: var(--s-2);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Оттенок взят из глобального .error. */
+.probability-sum.bad {
+  color: #ffc7c7;
 }
 
 @media (max-width: 1000px) {

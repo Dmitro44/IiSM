@@ -234,6 +234,88 @@ func checkIntervals(t *testing.T, intervals Intervals, confidence float64) {
 	}
 }
 
+func TestDiscreteMatrixValidation(t *testing.T) {
+	cases := []struct {
+		name   string
+		matrix [][]float64
+		want   error
+	}{
+		{"ragged rows", [][]float64{{0.5, 0.5}, {1.0}}, ErrMatrixShape},
+		{"1x1", [][]float64{{1.0}}, ErrMatrixSize},
+		{"11 columns", [][]float64{
+			{1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22},
+			{1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22, 1.0 / 22},
+		}, ErrMatrixSize},
+		{"negative entry", [][]float64{{-0.5, 1.0}, {0.3, 0.2}}, ErrMatrixProbability},
+		{"sum 0.9", [][]float64{{0.5, 0.4}, {0, 0}}, nil},
+		{"zero row", [][]float64{{0.5, 0.5}, {0, 0}}, ErrMatrixMarginal},
+		{"zero column", [][]float64{{0, 0.5}, {0, 0.5}}, ErrMatrixMarginal},
+	}
+	for _, tc := range cases {
+		req := DiscreteRequest{N: 1000, Alpha: 0.05, Probabilities: tc.matrix}
+		_, err := simulateDiscrete(req, rand.New(rand.NewPCG(1, 2)))
+		if tc.want == nil {
+			if err == nil {
+				t.Errorf("%s: ожидалась ошибка", tc.name)
+			}
+			continue
+		}
+		if !errors.Is(err, tc.want) {
+			t.Errorf("%s: получено %v, ожидалась ошибка %v", tc.name, err, tc.want)
+		}
+	}
+}
+
+func TestDiscreteCustomMatrix(t *testing.T) {
+	const n = 200_000
+	matrix := [][]float64{{0.25, 0.25}, {0.25, 0.25}}
+	got, err := simulateDiscrete(
+		DiscreteRequest{N: n, Alpha: 0.01, Probabilities: matrix},
+		rand.New(rand.NewPCG(11, 12)),
+	)
+	if err != nil {
+		t.Fatalf("simulateDiscrete: %v", err)
+	}
+
+	theory := got.Theoretical
+	if !near(theory.MeanX, 1.5, 1e-12) || !near(theory.MeanY, 0.5, 1e-12) {
+		t.Errorf("теоретические средние = (%v, %v), ожидалось (1.5, 0.5)", theory.MeanX, theory.MeanY)
+	}
+	if !near(theory.VarianceX, 0.25, 1e-12) || !near(theory.VarianceY, 0.25, 1e-12) {
+		t.Errorf("теоретические дисперсии = (%v, %v), ожидалось (0.25, 0.25)", theory.VarianceX, theory.VarianceY)
+	}
+	if !near(theory.Covariance, 0, 1e-12) || !near(theory.Correlation, 0, 1e-12) {
+		t.Errorf("теоретические cov/rho = (%v, %v), ожидалось (0, 0)", theory.Covariance, theory.Correlation)
+	}
+
+	if len(got.ValuesX) != 2 || got.ValuesX[0] != 1 || got.ValuesX[1] != 2 {
+		t.Errorf("ValuesX = %v, ожидалось [1 2]", got.ValuesX)
+	}
+	if len(got.ValuesY) != 2 || got.ValuesY[0] != 0 || got.ValuesY[1] != 1 {
+		t.Errorf("ValuesY = %v, ожидалось [0 1]", got.ValuesY)
+	}
+	if len(got.Probabilities) != len(matrix) {
+		t.Fatalf("Probabilities = %v, ожидалось %v", got.Probabilities, matrix)
+	}
+	for i := range matrix {
+		for j := range matrix[i] {
+			if got.Probabilities[i][j] != matrix[i][j] {
+				t.Errorf("Probabilities[%d][%d] = %v, ожидалось %v", i, j, got.Probabilities[i][j], matrix[i][j])
+			}
+		}
+	}
+
+	if test := findTest(t, got.Tests, "Независимость X и Y"); !test.Valid || !test.Accepted {
+		t.Errorf("независимость: valid = %v, accepted = %v, p = %v", test.Valid, test.Accepted, test.PValue)
+	}
+	if math.Abs(got.Stats.MeanX-1.5) >= 0.01 || math.Abs(got.Stats.MeanY-0.5) >= 0.01 {
+		t.Errorf("выборочные средние = (%v, %v)", got.Stats.MeanX, got.Stats.MeanY)
+	}
+	if math.Abs(got.Stats.VarianceX-0.25) >= 0.01 || math.Abs(got.Stats.VarianceY-0.25) >= 0.01 {
+		t.Errorf("выборочные дисперсии = (%v, %v)", got.Stats.VarianceX, got.Stats.VarianceY)
+	}
+}
+
 func TestValidation(t *testing.T) {
 	service := NewBivariateService()
 
