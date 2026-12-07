@@ -167,9 +167,9 @@ async function run() {
           Плотность: <code>{{ result.formula }}</code>
         </p>
         <p class="result-note">Метод: {{ result.method }}</p>
-        <p class="sample-preview">
+        <!-- <p class="sample-preview">
           <strong>Первые точки:</strong> {{ preview }}
-        </p>
+        </p> -->
       </article>
 
       <div class="chart-pair">
