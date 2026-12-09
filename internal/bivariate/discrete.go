@@ -92,7 +92,7 @@ func simulateDiscrete(req DiscreteRequest, rng *rand.Rand) (DiscreteResult, erro
 	}
 	valuesY := make([]float64, cols)
 	for j := range cols {
-		valuesY[j] = float64(j)
+		valuesY[j] = float64(j + 1)
 	}
 
 	counts := make([][]int, rows)
@@ -264,12 +264,12 @@ func discreteTheory(probabilities [][]float64) (TheoreticalStats, []float64, []f
 		theory.MeanX += float64(i+1) * marginalsX[i]
 	}
 	for j := range cols {
-		theory.MeanY += float64(j) * marginalsY[j]
+		theory.MeanY += float64(j+1) * marginalsY[j]
 	}
 	for i := range rows {
 		for j := range cols {
 			dx := float64(i+1) - theory.MeanX
-			dy := float64(j) - theory.MeanY
+			dy := float64(j+1) - theory.MeanY
 			p := probabilities[i][j]
 			theory.VarianceX += p * dx * dx
 			theory.VarianceY += p * dy * dy

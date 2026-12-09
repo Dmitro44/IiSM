@@ -278,8 +278,8 @@ func TestDiscreteCustomMatrix(t *testing.T) {
 	}
 
 	theory := got.Theoretical
-	if !near(theory.MeanX, 1.5, 1e-12) || !near(theory.MeanY, 0.5, 1e-12) {
-		t.Errorf("теоретические средние = (%v, %v), ожидалось (1.5, 0.5)", theory.MeanX, theory.MeanY)
+	if !near(theory.MeanX, 1.5, 1e-12) || !near(theory.MeanY, 1.5, 1e-12) {
+		t.Errorf("теоретические средние = (%v, %v), ожидалось (1.5, 1.5)", theory.MeanX, theory.MeanY)
 	}
 	if !near(theory.VarianceX, 0.25, 1e-12) || !near(theory.VarianceY, 0.25, 1e-12) {
 		t.Errorf("теоретические дисперсии = (%v, %v), ожидалось (0.25, 0.25)", theory.VarianceX, theory.VarianceY)
@@ -291,8 +291,8 @@ func TestDiscreteCustomMatrix(t *testing.T) {
 	if len(got.ValuesX) != 2 || got.ValuesX[0] != 1 || got.ValuesX[1] != 2 {
 		t.Errorf("ValuesX = %v, ожидалось [1 2]", got.ValuesX)
 	}
-	if len(got.ValuesY) != 2 || got.ValuesY[0] != 0 || got.ValuesY[1] != 1 {
-		t.Errorf("ValuesY = %v, ожидалось [0 1]", got.ValuesY)
+	if len(got.ValuesY) != 2 || got.ValuesY[0] != 1 || got.ValuesY[1] != 2 {
+		t.Errorf("ValuesY = %v, ожидалось [1 2]", got.ValuesY)
 	}
 	if len(got.Probabilities) != len(matrix) {
 		t.Fatalf("Probabilities = %v, ожидалось %v", got.Probabilities, matrix)
@@ -308,7 +308,7 @@ func TestDiscreteCustomMatrix(t *testing.T) {
 	if test := findTest(t, got.Tests, "Независимость X и Y"); !test.Valid || !test.Accepted {
 		t.Errorf("независимость: valid = %v, accepted = %v, p = %v", test.Valid, test.Accepted, test.PValue)
 	}
-	if math.Abs(got.Stats.MeanX-1.5) >= 0.01 || math.Abs(got.Stats.MeanY-0.5) >= 0.01 {
+	if math.Abs(got.Stats.MeanX-1.5) >= 0.01 || math.Abs(got.Stats.MeanY-1.5) >= 0.01 {
 		t.Errorf("выборочные средние = (%v, %v)", got.Stats.MeanX, got.Stats.MeanY)
 	}
 	if math.Abs(got.Stats.VarianceX-0.25) >= 0.01 || math.Abs(got.Stats.VarianceY-0.25) >= 0.01 {

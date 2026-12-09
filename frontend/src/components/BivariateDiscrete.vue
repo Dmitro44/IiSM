@@ -294,7 +294,7 @@ async function run() {
       <h2>Двумерная дискретная величина</h2>
       <p>
         Матрица <var>p<sub>ij</sub></var> редактируется ниже: строки — значения
-        <var>X</var> = 1…m, столбцы — <var>Y</var> = 0…n−1. Ячейка выбирается по
+        <var>X</var> = 1…m, столбцы — <var>Y</var> = 1…n. Ячейка выбирается по
         накопленной вероятности, затем выдаются значения X и Y.
       </p>
     </header>
@@ -329,7 +329,7 @@ async function run() {
             <tr>
               <th><var>X</var> \ <var>Y</var></th>
               <th v-for="(_, j) in inputCols" :key="j">
-                <var>y</var> = {{ j }}
+                <var>y</var> = {{ j + 1 }}
               </th>
               <th>Σ</th>
             </tr>
